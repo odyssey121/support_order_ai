@@ -51,6 +51,7 @@ def analyze_support_request(
         analysis=SupportRequestAnalysisResponse(
             category=result.analysis.category,
             order_id=result.analysis.order_id,
+            order_status=result.order_status,
             product=result.analysis.product,
             problem_description=result.analysis.problem_description,
             urgency=result.analysis.urgency,

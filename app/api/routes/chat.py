@@ -15,6 +15,7 @@ from app.api.schemas.chat import (
     ChatHistoryMessageResponse,
     ChatReplyRequest,
     ChatReplyResponse,
+    ChatSessionCreateRequest,
     ChatSessionCreatedResponse,
     ChatSessionResponse,
     ChatStreamDeltaResponse,
@@ -28,6 +29,7 @@ from app.services.chat_service import (
     ChatServiceError,
     ChatSessionConflictError,
     ChatSessionNotFoundError,
+    ChatSessionReferenceError,
     ChatStreamCompleted,
     ChatTextDelta,
 )
@@ -39,14 +41,31 @@ router = APIRouter(tags=["chat"])
 @router.post(
     "/chat/sessions",
     status_code=status.HTTP_201_CREATED,
+    responses={
+        422: {
+            "model": ErrorResponse,
+            "description": "Указанный клиент или его заказ не найден.",
+        },
+    },
 )
 def create_chat_session(
+        payload: ChatSessionCreateRequest,
         container: Annotated[
             ApplicationContainer,
             Depends(get_container),
         ],
 ) -> ChatSessionCreatedResponse:
-    session_id = container.chat_service.create_session()
+    try:
+        session_id = container.chat_service.create_session(
+            customer_id=payload.customer_id,
+            order_id=payload.order_id,
+        )
+    except ChatSessionReferenceError as error:
+        raise ApiError(
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+            code="invalid_chat_session_reference",
+            message=str(error),
+        ) from error
     return ChatSessionCreatedResponse(
         session_id=session_id
     )

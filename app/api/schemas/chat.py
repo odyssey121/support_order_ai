@@ -19,6 +19,13 @@ class ChatSessionCreatedResponse(BaseModel):
     session_id: str
 
 
+class ChatSessionCreateRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    customer_id: int = Field(gt=0, le=18_446_744_073_709_551_615)
+    order_id: int | None = Field(default=None, gt=0, le=18_446_744_073_709_551_615)
+
+
 class ChatHistoryMessageResponse(BaseModel):
     role: Literal["user", "assistant"]
     content: str

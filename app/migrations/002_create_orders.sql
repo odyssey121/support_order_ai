@@ -1,0 +1,20 @@
+CREATE TABLE IF NOT EXISTS `orders` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `order_number` varchar(50) COLLATE utf8mb4_unicode_ci NOT NULL,
+  `customer_id` bigint unsigned NOT NULL,
+  `status` varchar(30) COLLATE utf8mb4_unicode_ci NOT NULL DEFAULT 'new',
+  `description` text COLLATE utf8mb4_unicode_ci,
+  `total_amount` decimal(10,2) NOT NULL DEFAULT '0.00',
+  `has_issue` tinyint(1) NOT NULL DEFAULT '0',
+  `issue_type` varchar(50) COLLATE utf8mb4_unicode_ci DEFAULT NULL,
+  `issue_description` text COLLATE utf8mb4_unicode_ci,
+  `issue_resolved_at` datetime DEFAULT NULL,
+  `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `order_number` (`order_number`),
+  KEY `idx_orders_status` (`status`),
+  KEY `idx_orders_has_issue` (`has_issue`),
+  KEY `fk_orders_customer` (`customer_id`),
+  CONSTRAINT `fk_orders_customer` FOREIGN KEY (`customer_id`) REFERENCES `customers` (`id`) ON DELETE RESTRICT ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;

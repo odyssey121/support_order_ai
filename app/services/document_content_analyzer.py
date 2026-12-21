@@ -107,7 +107,7 @@ class DocumentContentAnalyzer:
 
         return [
             {
-                "role": "developer",
+                "role": "system",
                 "content": DEVELOPER_INSTRUCTION,
             },
             {

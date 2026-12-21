@@ -1,7 +1,6 @@
-import re
-
 from app.models.support_request import (
     MissingField,
+    ORDER_NUMBER_PATTERN,
     SupportRequestAnalysis,
 )
 
@@ -52,7 +51,7 @@ def validate_support_request(analysis: SupportRequestAnalysis, user_text: str) -
 
     if analysis.order_id is not None:
         order_ids = set(
-            re.findall(r"\b\d+\b", user_text)
+            number.upper() for number in ORDER_NUMBER_PATTERN.findall(user_text)
         )
         if analysis.order_id not in order_ids:
             issues.append(

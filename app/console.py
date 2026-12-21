@@ -91,7 +91,14 @@ def run_console(
     print(f"Окружение: {app_env}")
     print(f"Настроенная модель: {configured_model}")
 
-    session_id = service.create_session()
+    while True:
+        try:
+            customer_id = int(input("ID клиента: "))
+            session_id = service.create_session(customer_id=customer_id)
+        except (ValueError, ChatServiceError) as error:
+            print(f"Не удалось создать сессию: {error}")
+        else:
+            break
     print(f"Session ID: {session_id}")
     print(
         "Команды: /new — новый диалог, "
@@ -109,8 +116,7 @@ def run_console(
             return
 
         if command == "/new":
-            service.delete_session(session_id)
-            session_id = service.create_session()
+            session_id = service.create_session(customer_id=customer_id)
             print(f"Новый Session ID: {session_id}")
             continue
         if command == "/confirm":

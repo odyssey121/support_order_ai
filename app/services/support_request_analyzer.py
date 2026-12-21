@@ -1,4 +1,5 @@
 import logging  # [LOG] Импорт модуля логирования
+import json
 from dataclasses import dataclass
 from time import perf_counter
 
@@ -6,7 +7,7 @@ from pydantic import ValidationError
 
 from app.llm.client import LLMClient, LLMResult, Message
 from app.llm.errors import LLMClientError
-from app.models.support_request import MissingField, SupportRequestAnalysis
+from app.models.support_request import MissingField, ORDER_NUMBER_PATTERN, SupportRequestAnalysis
 from app.models.support_request_validation import (
     SupportRequestSemanticError,
     validate_support_request,
@@ -14,12 +15,12 @@ from app.models.support_request_validation import (
 from app.prompts.support_request_analysis import (
     SUPPORT_REQUEST_ANALYSIS_PROMPT,
 )
+from app.services.order_repository import OrderRecord, OrderRepository
 
 logger = logging.getLogger(__name__)  # [LOG] Инициализация логгера модуля
 
 SUPPORT_REQUEST_SCHEMA_NAME = "support_request"
 SUPPORT_REQUEST_SCHEMA = SupportRequestAnalysis.model_json_schema()
-DEVELOPER_INSTRUCTION = SUPPORT_REQUEST_ANALYSIS_PROMPT.render()
 MAX_REPAIR_ATTEMPTS = 1
 
 
@@ -51,11 +52,13 @@ class SupportRequestResult:
     total_tokens: int | None
     response_id: str
     repair_attempts: int
+    order_status: str | None = None
 
 
 class SupportRequestAnalyzer:
-    def __init__(self, llm_client: LLMClient) -> None:
+    def __init__(self, llm_client: LLMClient, order_repository: OrderRepository) -> None:
         self._llm_client = llm_client
+        self._order_repository = order_repository
 
     def analyze(self, user_text: str) -> SupportRequestResult:
         text = user_text.strip()
@@ -66,9 +69,15 @@ class SupportRequestAnalyzer:
 
         logger.info("Starting support request analysis: text=%r", text)  # [LOG] Старт анализа обращения
         started_at = perf_counter()
+        order_statuses = {
+            order_id: self._order_repository.find_by_number(order_id)
+            for order_id in dict.fromkeys(
+                number.upper() for number in ORDER_NUMBER_PATTERN.findall(text)
+            )
+        }
 
         try:
-            analysis, llm_result, repair_attempts = self._request_analysis(text)
+            analysis, llm_result, repair_attempts = self._request_analysis(text, order_statuses)
         except LLMClientError as error:
             # [LOG] Сбой на уровне HTTP/LLM-клиента
             logger.error("LLMClientError during support request analysis: %s", error)
@@ -85,6 +94,7 @@ class SupportRequestAnalyzer:
             analysis.model_dump_json(),
         )
 
+        order = order_statuses.get(analysis.order_id) if analysis.order_id is not None else None
         return SupportRequestResult(
             analysis=analysis,
             model=llm_result.model,
@@ -96,14 +106,29 @@ class SupportRequestAnalyzer:
             total_tokens=llm_result.total_tokens,
             response_id=llm_result.response_id,
             repair_attempts=repair_attempts,
+            order_status=order.status if order is not None else None,
         )
 
     @staticmethod
-    def _build_messages(user_text: str) -> list[Message]:
+    def _build_messages(
+            user_text: str,
+            order_statuses: dict[str, OrderRecord | None],
+    ) -> list[Message]:
+        order_context = [
+            {
+                "order_id": order_id,
+                "found": order is not None,
+                "status": order.status if order is not None else None,
+                "description": order.description if order is not None else None,
+            }
+            for order_id, order in order_statuses.items()
+        ]
         return [
             {
                 "role": "system",
-                "content": DEVELOPER_INSTRUCTION,
+                "content": SUPPORT_REQUEST_ANALYSIS_PROMPT.render(
+                    order_context=json.dumps(order_context, ensure_ascii=False),
+                ),
             },
             {
                 "role": "user",
@@ -116,19 +141,23 @@ class SupportRequestAnalyzer:
         ]
 
     @classmethod
-    def _build_repair_messages(cls, user_text: str, issues: tuple[str, ...]) -> list[Message]:
-        messages = cls._build_messages(user_text)
+    def _build_repair_messages(
+            cls,
+            user_text: str,
+            order_statuses: dict[str, OrderRecord | None],
+            issues: tuple[str, ...],
+    ) -> list[Message]:
+        messages = cls._build_messages(user_text, order_statuses)
         issue_text = "\n".join(f"- {issue}" for issue in issues)
 
-        messages[0] = {
-            "role": "system",
+        messages.append({
+            "role": "user",
             "content": (
-                f"{DEVELOPER_INSTRUCTION}\n\n"
                 "Предыдущий результат не прошел проверку.\n"
                 "Исправь перечисленные противоречия:\n"
                 f"{issue_text}"
             ),
-        }
+        })
         return messages
 
     @staticmethod
@@ -173,23 +202,14 @@ class SupportRequestAnalyzer:
                 "Ответ модели не соответствует контракту."
             ) from error
 
-        if (
-            analysis.product is not None
-            and analysis.product.casefold() == "unknown"
-            and MissingField.PRODUCT in analysis.missing_fields
-        ):
-            analysis.product = None
-
-        if analysis.order_id is not None and MissingField.ORDER_ID in analysis.missing_fields:
-            analysis.missing_fields.remove(MissingField.ORDER_ID)
-
         return analysis
 
     def _request_analysis(
             self,
             user_text: str,
+            order_statuses: dict[str, OrderRecord | None],
     ) -> tuple[SupportRequestAnalysis, LLMResult, int]:
-        messages = self._build_messages(user_text)
+        messages = self._build_messages(user_text, order_statuses)
 
         for repair_attempts in range(
                 MAX_REPAIR_ATTEMPTS + 1
@@ -206,6 +226,21 @@ class SupportRequestAnalyzer:
                 schema=SUPPORT_REQUEST_SCHEMA,
             )
             analysis = self._parse_result(result)
+
+            if not order_statuses:
+                analysis.order_id = None
+
+            if (
+                analysis.product is not None
+                and MissingField.PRODUCT in analysis.missing_fields
+                and analysis.product.casefold() not in " ".join(user_text.split()).casefold()
+            ):
+                analysis.product = None
+
+            analysis.missing_fields = [
+                field for field in MissingField
+                if getattr(analysis, field.value) is None
+            ]
 
             try:
                 validate_support_request(analysis, user_text)
@@ -225,6 +260,7 @@ class SupportRequestAnalyzer:
 
                 messages = self._build_repair_messages(
                     user_text,
+                    order_statuses,
                     error.issues,
                 )
                 continue

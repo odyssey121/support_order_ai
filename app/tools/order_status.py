@@ -14,6 +14,14 @@ class OrderStatus(StrEnum):
     DELIVERED = "delivered"
 
 
+ORDER_STATUS_DESCRIPTIONS: dict[OrderStatus, str] = {
+    OrderStatus.PROCESSING: "Заказ обрабатывается.",
+    OrderStatus.IN_TRANSIT: "Заказ в пути.",
+    OrderStatus.READY_FOR_PICKUP: "Заказ готов к выдаче.",
+    OrderStatus.DELIVERED: "Заказ доставлен.",
+}
+
+
 class GetOrderStatusArguments(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -37,10 +45,16 @@ ORDER_DATA: dict[str, OrderStatus] = {
 }
 
 
+def lookup_order_status(order_id: str | None) -> OrderStatus | None:
+    if order_id is None:
+        return None
+    return ORDER_DATA.get(order_id)
+
+
 def get_order_status(
     arguments: GetOrderStatusArguments,
 ) -> OrderStatusResult:
-    status = ORDER_DATA.get(arguments.order_id)
+    status = lookup_order_status(arguments.order_id)
 
     if status is None:
         return OrderStatusResult(

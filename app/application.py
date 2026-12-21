@@ -5,8 +5,11 @@ from app.llm.cost import LLMCostEstimator
 from app.files.upload_storage import UploadedFileStorage
 from app.chat_history import SlidingWindowHistory, TokenCounter
 from app.config import Settings
+from app.database import Database
 from app.llm.client import LLMClient
 from app.services.chat_service import ChatService
+from app.services.chat_repository import ChatRepository
+from app.services.order_repository import OrderRepository
 from app.services.conversation_summary_service import (
     ConversationSummaryService,
 )
@@ -54,6 +57,7 @@ from app.observability.llm import LLMObserver
 @dataclass
 class ApplicationContainer:
     settings: Settings
+    database: Database
     chat_service: ChatService
     request_analyzer: SupportRequestAnalyzer
     document_ai_service: DocumentAIService
@@ -136,6 +140,7 @@ def build_document_ai_service(
 
 
 def build_application(settings: Settings) -> ApplicationContainer:
+    database = Database(settings)
     llm_client = LLMClient(settings)
     cost_estimator = LLMCostEstimator(
         input_price_per_million=(
@@ -183,11 +188,13 @@ def build_application(settings: Settings) -> ApplicationContainer:
         tool_loop=tool_loop,
         history_policy=history_policy,
         summary_service=summary_service,
+        repository=ChatRepository(database),
     )
-    request_analyzer = SupportRequestAnalyzer(llm_client)
+    request_analyzer = SupportRequestAnalyzer(llm_client, OrderRepository(database))
 
     return ApplicationContainer(
         settings=settings,
+        database=database,
         chat_service=chat_service,
         request_analyzer=request_analyzer,
         document_ai_service=document_ai_service,

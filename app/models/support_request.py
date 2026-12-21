@@ -1,7 +1,9 @@
 from enum import StrEnum
+import re
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+ORDER_NUMBER_PATTERN = re.compile(r"\b(?:[A-Za-z]+-\d+(?:-\d+)*|\d+)\b")
 
 class SupportCategory(StrEnum):
     TECHNICAL_ISSUE = "technical_issue"
@@ -27,7 +29,7 @@ class SupportRequestAnalysis(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     category: SupportCategory
-    order_id: str | None = Field(description="Номер заказа или null, если он не указан.")
+    order_id: str | None = Field(description="Полный номер заказа, например ORD-2026-0001, или null.")
     product: str | None = Field(description="Название товара или null, если оно не указано.")
     problem_description: str | None = Field(
         description="Краткое описание проблемы или null,если суть обращения непонятна.")
@@ -48,11 +50,11 @@ class SupportRequestAnalysis(BaseModel):
             raise ValueError(
                 "Номер заказа не должен быть пустой строкой."
             )
-        if not cleaned.isdigit():
+        if not ORDER_NUMBER_PATTERN.fullmatch(cleaned):
             raise ValueError(
-                "Номер заказа должен содержать только цифры."
+                "Номер заказа должен быть числовым или иметь формат ORD-2026-0001."
             )
-        return cleaned
+        return cleaned.upper()
 
     @field_validator("product", "problem_description")
     @classmethod

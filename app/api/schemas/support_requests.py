@@ -20,6 +20,7 @@ class SupportRequestAnalyzeRequest(BaseModel):
 class SupportRequestAnalysisResponse(BaseModel):
     category: SupportCategory
     order_id: str | None
+    order_status: str | None = None
     product: str | None
     problem_description: str | None
     urgency: Urgency

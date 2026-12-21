@@ -27,7 +27,7 @@ class ConversationSummaryService:
 
         request_messages: list[Message] = [
             {
-                "role": "developer",
+                "role": "system",
                 "content": SUMMARY_INSTRUCTION,
             },
             {
