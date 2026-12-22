@@ -141,6 +141,7 @@ def build_document_ai_service(
 
 def build_application(settings: Settings) -> ApplicationContainer:
     database = Database(settings)
+    order_repository = OrderRepository(database)
     llm_client = LLMClient(settings)
     cost_estimator = LLMCostEstimator(
         input_price_per_million=(
@@ -168,7 +169,7 @@ def build_application(settings: Settings) -> ApplicationContainer:
         max_size_bytes=settings.file_max_size_bytes,
     )
 
-    tool_registry = build_default_tool_registry()
+    tool_registry = build_default_tool_registry(order_repository)
     tool_executor = ToolExecutor(tool_registry)
     tool_loop = BoundedToolLoop(
         client=llm_client,
@@ -190,7 +191,7 @@ def build_application(settings: Settings) -> ApplicationContainer:
         summary_service=summary_service,
         repository=ChatRepository(database),
     )
-    request_analyzer = SupportRequestAnalyzer(llm_client, OrderRepository(database))
+    request_analyzer = SupportRequestAnalyzer(llm_client, order_repository)
 
     return ApplicationContainer(
         settings=settings,

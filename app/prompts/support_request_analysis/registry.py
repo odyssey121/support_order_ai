@@ -10,10 +10,16 @@ from app.prompts.support_request_analysis.v1_0_2 import (
 from app.prompts.support_request_analysis.v2_0_0 import (
     SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_0,
 )
+from app.prompts.support_request_analysis.v2_0_1 import (
+    SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_1,
+)
+from app.prompts.support_request_analysis.v2_0_3 import (
+    SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_3,
+)
 from app.prompts.template import PromptTemplate, PromptTemplateError
 
 
-ACTIVE_SUPPORT_REQUEST_ANALYSIS_VERSION = "2.0.0"
+ACTIVE_SUPPORT_REQUEST_ANALYSIS_VERSION = "2.0.3"
 
 _PROMPTS: dict[str, PromptTemplate] = {
     SUPPORT_REQUEST_ANALYSIS_PROMPT_V1_0_0.version: (
@@ -27,6 +33,12 @@ _PROMPTS: dict[str, PromptTemplate] = {
     ),
     SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_0.version: (
         SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_0
+    ),
+    SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_1.version: (
+        SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_1
+    ),
+    SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_3.version: (
+        SUPPORT_REQUEST_ANALYSIS_PROMPT_V2_0_3
     ),
 }
 

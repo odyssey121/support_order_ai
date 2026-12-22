@@ -453,7 +453,7 @@ class ChatService:
 
     def _build_developer_message(self) -> Message:
         return {
-            "role": "developer",
+            "role": "system",
             "content": self._chat_instruction,
         }
 

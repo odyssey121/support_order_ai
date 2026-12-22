@@ -10,8 +10,10 @@ from pydantic import (
 )
 
 from app.tools.execution import ToolBusinessError
-from app.tools.order_status import ORDER_DATA
 from app.tools.registry import RegisteredTool, ToolAccess
+from app.config import Settings
+from app.database import Database
+from app.services.order_repository import OrderRepository
 
 CREATE_RETURN_REQUEST_TOOL_NAME = "create_return_request"
 
@@ -23,11 +25,11 @@ class ReturnReason(StrEnum):
 
 
 class CreateReturnRequestArguments(BaseModel):
-    model_config = ConfigDict(extra="forbid")
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
     order_id: str = Field(
-        pattern=r"^\d{4}$",
-        description="Номер заказа из четырех цифр.",
+        pattern=r"^(?:[A-Za-z]+-\d+(?:-\d+)*|\d+)$",
+        description="Полный номер заказа, например ORD-2026-0001.",
     )
     reason: ReturnReason
     comment: str | None = Field(
@@ -37,6 +39,11 @@ class CreateReturnRequestArguments(BaseModel):
             "если пояснения нет."
         ),
     )
+
+    @field_validator("order_id")
+    @classmethod
+    def normalize_order_id(cls, value: str) -> str:
+        return value.upper()
 
     @field_validator("comment")
     @classmethod
@@ -69,8 +76,12 @@ _RETURN_REQUESTS_LOCK = Lock()
 
 def create_return_request(
         arguments: CreateReturnRequestArguments,
+        *,
+        repository: OrderRepository | None = None,
 ) -> CreateReturnRequestResult:
-    if arguments.order_id not in ORDER_DATA:
+    if repository is None:
+        repository = OrderRepository(Database(Settings()))
+    if repository.find_by_number(arguments.order_id) is None:
         raise ToolBusinessError(
             "Заказ с таким номером не найден.",
             code="order_not_found",

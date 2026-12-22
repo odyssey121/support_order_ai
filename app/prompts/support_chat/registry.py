@@ -15,8 +15,14 @@ from app.prompts.support_chat.v1_2_0 import (
 from app.prompts.support_chat.v1_3_0 import (
     SUPPORT_CHAT_PROMPT_V1_3_0,
 )
+from app.prompts.support_chat.v1_3_1 import (
+    SUPPORT_CHAT_PROMPT_V1_3_1,
+)
+from app.prompts.support_chat.v1_3_2 import (
+    SUPPORT_CHAT_PROMPT_V1_3_2,
+)
 
-ACTIVE_SUPPORT_CHAT_VERSION = "1.3.0"
+ACTIVE_SUPPORT_CHAT_VERSION = "1.3.1"
 
 
 _SUPPORT_CHAT_PROMPTS: dict[str, PromptTemplate] = {
@@ -24,6 +30,8 @@ _SUPPORT_CHAT_PROMPTS: dict[str, PromptTemplate] = {
     SUPPORT_CHAT_PROMPT_V1_1_0.version: SUPPORT_CHAT_PROMPT_V1_1_0,
     SUPPORT_CHAT_PROMPT_V1_2_0.version: SUPPORT_CHAT_PROMPT_V1_2_0,
     SUPPORT_CHAT_PROMPT_V1_3_0.version: SUPPORT_CHAT_PROMPT_V1_3_0,
+    SUPPORT_CHAT_PROMPT_V1_3_1.version: SUPPORT_CHAT_PROMPT_V1_3_1,
+    SUPPORT_CHAT_PROMPT_V1_3_2.version: SUPPORT_CHAT_PROMPT_V1_3_2,
 }
 
 
